@@ -463,7 +463,10 @@ esa clase en el conjunto de entrenamiento, que se calcula con la ecuación \ref{
 entrenamiento. Con estos pesos, cada clase aporta lo mismo a la pérdida total y el peso medio por
 ventana es igual a uno. Sobre el conjunto completo, por ejemplo, una ventana de la clase con ambas
 alteraciones pulmonares pesa 16, mientras que una cardíaca normal pesa 0,35. Los pesos se
-recalcularon en cada partición, a partir de su propio conjunto de entrenamiento.
+recalcularon en cada partición, a partir de su propio conjunto de entrenamiento. Sin esta
+ponderación, el modelo tendería a asignar las ventanas a las clases más frecuentes, como la
+cardíaca normal y la pulmonar normal, ya que de ese modo reduciría la pérdida total con poco costo
+en las clases minoritarias.
 
 \subsection{Optimización}
 \label{subsec:optimizacion}
@@ -688,7 +691,8 @@ El profesional carga un archivo de audio en formato WAV, MP3 o FLAC, que la inte
 forma de onda y permite escuchar antes de analizarlo, como se observa en la figura
 \ref{fig:interfazCarga}. Luego elige el dominio de la grabación entre tres opciones: automático, que
 es la opción por defecto, cardíaco o pulmonar. Además, puede indicar el rango de edad del paciente, 
-que es un dato opcional utilizado para mostrar avisos. Al presionar el botón "Analizar", la
+que es un dato opcional utilizado para mostrar avisos. Al presionar el botón
+\textquotedbl Analizar\textquotedbl, la
 interfaz muestra la siguiente información:
 
 \begin{itemize}
@@ -702,7 +706,7 @@ interfaz muestra la siguiente información:
 	de frecuencias en hertz.
 \end{itemize}
 
-Esta información puede observarse en la figura \ref{fig:interfazResultado}
+Esta información puede observarse en la figura \ref{fig:interfazResultado}.
 
 \begin{figure}[!t]
 	\centering
@@ -728,15 +732,14 @@ desempeño del sistema puede ser menor. Los criterios de estos avisos surgen de 
 presentan en el capítulo \ref{Chapter4}:
 
 \begin{itemize}
-	\item Si el profesional indicó el dominio y no coincide con el que habría decidido el modelo, se
-	advierte que el estetoscopio podría no ser uno de los utilizados en el entrenamiento.
-	\item En el modo automático, si la probabilidad media de que el sonido sea cardíaco se encuentra
-	entre 0,2 y 0,8, se sugiere indicar el dominio y repetir el análisis.
-	\item Si la grabación dura menos de 4\,s, o menos de lo recomendado para su dominio (15\,s en
-	cardíaco y 10\,s en pulmonar), se advierte que el resultado puede ser menos confiable.
-	\item Si el paciente es menor de un año, se advierte que en ese grupo el sistema clasifica como
-	anormales más grabaciones de pacientes sanos, y si es adulto, que el sistema no fue validado con
-	el mismo rigor en esa población.
+	\item Si el profesional indicó un dominio distinto del que habría decidido el modelo, se advierte
+	que el estetoscopio podría no ser uno de los empleados en el entrenamiento.
+	\item En el modo automático, si la probabilidad media de que el sonido sea cardíaco está entre
+	0,2 y 0,8, se sugiere indicar el dominio y repetir el análisis.
+	\item Si la grabación dura menos de 4\,s, o menos de 15\,s en cardíaco o de 10\,s en pulmonar,
+	se advierte que el resultado puede ser menos confiable.
+	\item Si el paciente es menor de un año, se advierte que en ese grupo aumentan los falsos
+	positivos, y si es adulto, que el sistema no fue validado con el mismo rigor en esa población.
 	\item Si la señal es casi silenciosa, si más del 1\,\% de sus muestras está saturada o si su
 	frecuencia de muestreo es menor que 4\,kHz, se advierte sobre posibles problemas de la
 	grabación.
