@@ -1,15 +1,251 @@
-% Chapter Template
-
 \chapter{Ensayos y resultados} % Main chapter title
 
-\label{Chapter4} % Change X to a consecutive number; for referencing this chapter elsewhere, use \ref{ChapterX}
-% Todos los capítulos deben comenzar con un breve párrafo introductorio que indique cuál es el contenido que se encontrará al leerlo.  La redacción sobre el contenido de la memoria debe hacerse en presente y todo lo referido al proyecto en pasado, siempre de modo impersonal.
+\label{Chapter4}
 
-% %----------------------------------------------------------------------------------------
-% %	SECTION 1
-% %----------------------------------------------------------------------------------------
+En este capítulo se presentan los ensayos realizados sobre el sistema y sus resultados. En primer
+lugar, se describe el plan de evaluación, con los conjuntos de datos y las métricas utilizadas.
+Luego, se presentan los resultados del modelo sobre los pacientes de prueba y sobre bases de datos
+externas, y se comparan con los de la configuración separada y con el estado del arte. A
+continuación, se analizan los errores del sistema y sus causas. Por último, se presentan los
+ensayos del sistema integrado con la interfaz de usuario.
 
-% \section{Pruebas funcionales del hardware}
-% \label{sec:pruebasHW}
+%----------------------------------------------------------------------------------------
 
-% La idea de esta sección es explicar cómo se hicieron los ensayos, qué resultados se obtuvieron y analizarlos.
+\section{Plan de evaluación}
+\label{sec:planEvaluacion}
+
+La evaluación se organizó en dos niveles. El primero, denominado prueba interna, estima el
+desempeño del sistema sobre la población y los equipos de grabación con los que se entrenó. El
+segundo, denominado validación externa, mide cuánto de ese desempeño se conserva ante grabaciones
+de otros equipos, poblaciones y condiciones de registro. En esta sección se describen los
+conjuntos de datos de cada nivel, las métricas utilizadas y el procedimiento con el que se
+compararon los modelos.
+
+\subsection{Prueba interna}
+\label{subsec:pruebaInterna}
+
+La prueba interna utiliza las particiones por paciente descritas en la subsección
+\ref{subsec:particiones}. Cada grabación de CirCor DigiScope y de SPRSound se predice con el
+modelo de la partición en la que forma parte del conjunto de prueba, es decir, con un modelo que
+no vio a ese paciente durante el entrenamiento ni durante la calibración de los umbrales. Al
+reunir las cinco particiones se obtiene una predicción para cada una de las 9083 grabaciones de
+los 1796 pacientes, sobre las que se calculan las métricas. Los conjuntos de prueba se utilizaron
+una única vez, con todas las decisiones de diseño ya tomadas en la validación.
+
+\subsection{Validación externa}
+\label{subsec:validacionExterna}
+
+Para la validación externa se utilizaron las cuatro bases de la tabla \ref{tab:conjuntosExternos},
+ninguna de las cuales intervino en el entrenamiento ni en la elección de la configuración. Las
+grabaciones se procesaron con la combinación de los cinco modelos descrita en la subsección
+\ref{subsec:usoSistema}, con la regla de agregación y los umbrales calibrados en la validación
+interna, sin ningún ajuste a los datos externos. De este modo, se evalúa el sistema tal como se
+utilizaría con grabaciones nuevas.
+
+\begin{table}[htbp]
+	\centering
+	\caption[Conjuntos de validación externa]{Conjuntos de validación externa.}
+	\label{tab:conjuntosExternos}
+	\small
+	\begin{tabular}{>{\raggedright\arraybackslash}p{1.8cm} >{\raggedright\arraybackslash}p{1.8cm} >{\raggedright\arraybackslash}p{2.6cm} r >{\raggedright\arraybackslash}p{3.3cm}}
+		\toprule
+		\textbf{Base} & \textbf{Dominio} & \textbf{Equipo} & \textbf{Grabaciones} & \textbf{Qué se evalúa} \\
+		\midrule
+		PASCAL B & Cardíaco & DigiScope, el mismo sistema de CirCor DigiScope & 461 & Soplo con el equipo de entrenamiento \\
+		\addlinespace
+		KAUH & Pulmonar & Littmann 3200, con tres modos de filtro & 336 & Alteraciones pulmonares con el equipo de CirCor DigiScope \\
+		\addlinespace
+		ICBHI 2017 & Pulmonar & Cuatro equipos distintos & 920 & Alteraciones pulmonares en otra población y con otros equipos \\
+		\addlinespace
+		HLS-CMDS & Cardíaco, pulmonar y mezclas & Littmann CORE, sobre un maniquí & 535 & Ambos dominios con un equipo nuevo \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+Las bases se eligieron para separar el efecto del equipo de grabación del de la población. PASCAL B
+y KAUH se registraron con el mismo sistema de adquisición o el mismo estetoscopio que CirCor
+DigiScope, por lo que permiten evaluar las tareas sin un cambio de equipo, o con uno menor. ICBHI
+2017 combina, en cambio, otra población, mayormente adulta, con equipos que no forman parte del
+entrenamiento. Por último, HLS-CMDS contiene grabaciones de ambos dominios realizadas con un mismo
+equipo, por lo que permite evaluar la decisión del tipo de sonido con un estetoscopio que no se
+utilizó en el entrenamiento. Ninguna base externa utiliza el estetoscopio de SPRSound, ya que no se
+encontró otra base pública grabada con ese equipo.
+
+\subsection{Métricas}
+\label{subsec:metricas}
+
+Las métricas se calcularon por grabación, que es el nivel en el que el sistema entrega su
+resultado. Se evaluaron dos aspectos: el desempeño de cada tarea por separado y el del sistema
+completo.
+
+Para cada tarea se calculó el AUC, que mide cuán bien el modelo ordena las grabaciones positivas
+por encima de las negativas sin depender de un umbral. Se utilizó como puntaje de cada grabación
+la probabilidad media de sus ventanas. Además de las tareas de soplo, crepitantes y sibilancias, se
+evaluó la distinción entre grabaciones pulmonares normales y anormales, con la probabilidad de que
+la ventana presente alguna alteración. Estas AUC se calcularon con las probabilidades condicionadas
+al dominio de la ecuación \ref{eq:probCondicionales}, de modo que miden la detección de cada
+alteración con independencia de la decisión del tipo de sonido. Con los umbrales ya fijados, se
+calcularon también la sensibilidad, la especificidad y la medida F2 del soplo, y el puntaje ICBHI de
+las alteraciones pulmonares.
+
+Para el sistema completo se calcularon la exactitud de la decisión del tipo de sonido y la
+exactitud sobre las seis clases, en la que una grabación se considera bien clasificada solo si se
+asigna al dominio y a la alteración correctos. Se presentan además la matriz de confusión de las
+seis clases y el F1 de cada clase.
+
+En el desarrollo, para comparar variantes de un modelo en la validación, se utilizó una única
+métrica de decisión $D$, definida en la ecuación \ref{eq:metricaDecision}:
+
+\begin{equation}
+	\label{eq:metricaDecision}
+	D = \frac{1}{2}\left(F_2^{\,\text{soplo}} + S_{\text{ICBHI}}\right)
+\end{equation}
+
+\noindent donde $F_2^{\,\text{soplo}}$ es la medida F2 de la detección de soplo y
+$S_{\text{ICBHI}}$, el puntaje ICBHI de las grabaciones pulmonares. Al igual que el criterio de
+selección de la ecuación \ref{eq:criterioSeleccion}, $D$ le asigna el mismo peso a cada dominio,
+pero se calcula con las decisiones por grabación, por lo que también refleja la agregación de las
+ventanas y los umbrales.
+
+Se priorizaron la medida F2 y el puntaje ICBHI por sobre el F1, que pondera por igual la precisión y
+la sensibilidad. En la detección de soplo, ese equilibrio no refleja el costo clínico de cada
+error, ya que un soplo no detectado es más grave que una falsa alarma, como se mencionó en la
+subsección \ref{subsec:calibracion}. En el dominio pulmonar, el puntaje ICBHI es la métrica con la
+que se comparan los trabajos del estado del arte (sección \ref{sec:estadoArte}). La exactitud de
+seis clases, por su parte, resume en un único valor el desempeño de todo el sistema, incluida la
+decisión del tipo de sonido. Como depende de la proporción de cada clase, y en ambas bases
+predominan las grabaciones normales, se presenta siempre junto con las métricas de cada tarea. El
+F1 por clase se informa como complemento, para completar las métricas definidas en los objetivos.
+
+\subsection{Comparación entre modelos}
+\label{subsec:comparacionModelos}
+
+Se compararon tres sistemas: la configuración integrada con la CNN6 adaptada, la misma
+configuración con la red propia y la configuración separada. Como los tres utilizan las mismas
+particiones, sus predicciones se compararon grabación por grabación. Para cada diferencia se
+calculó un intervalo de confianza del 95\,\% mediante \textit{bootstrap}, con 2000 remuestreos de
+pacientes con reposición, de modo que las grabaciones de un mismo paciente siempre se remuestrean
+juntas. En HLS-CMDS, que no tiene pacientes, se remuestrearon las grabaciones. Una diferencia se
+consideró significativa cuando su intervalo no incluye el cero.
+
+%----------------------------------------------------------------------------------------
+
+\section{Evaluación del modelo}
+\label{sec:evaluacionModelo}
+
+En esta sección se presentan los resultados de los modelos. En primer lugar, se comparan las
+configuraciones integrada y separada sobre la prueba interna. Luego, se analiza la relación entre
+el tamaño del modelo y su desempeño. Por último, se presentan los resultados de la validación
+externa y se comparan con los del estado del arte.
+
+\subsection{Comparación de las configuraciones}
+\label{subsec:comparacionConfiguraciones}
+
+La tabla \ref{tab:resultadosInternos} resume los resultados de la prueba interna de los tres
+sistemas descritos en la subsección \ref{subsec:comparacionModelos}. Los tres deciden el tipo de
+sonido casi sin errores. La CNN6 asignó al dominio equivocado 3 grabaciones cardíacas, todas con
+una probabilidad de ser cardíacas de entre 0,25 y 0,50, es decir, cercana al límite de decisión.
+La red propia envió al dominio cardíaco 7 grabaciones pulmonares, y la configuración separada, 80.
+Esta diferencia no se refleja en la exactitud de seis clases, ya que la mayoría de las grabaciones
+mal derivadas por el \textit{gate} tampoco habrían sido bien clasificadas por la rama
+correspondiente.
+
+\begin{table}[htbp]
+	\centering
+	\caption[Resultados de la prueba interna]{Resultados de los tres sistemas en la prueba interna.}
+	\label{tab:resultadosInternos}
+	\small
+	\begin{tabular}{l c c c}
+		\toprule
+		 & \textbf{CNN6} & \textbf{Red propia} & \textbf{Separada} \\
+		\midrule
+		\multicolumn{4}{l}{\textit{Sistema completo}} \\
+		Exactitud del tipo de sonido & 0,9997 & 0,9992 & 0,9912 \\
+		Exactitud de seis clases & \textbf{0,800} & 0,776 & 0,771 \\
+		\addlinespace
+		\multicolumn{4}{l}{\textit{Soplo}} \\
+		AUC & \textbf{0,947} & 0,927 & 0,906 \\
+		Sensibilidad & 0,798 & 0,832 & 0,834 \\
+		Especificidad & 0,947 & 0,922 & 0,923 \\
+		F2 & 0,785 & 0,793 & 0,795 \\
+		\addlinespace
+		\multicolumn{4}{l}{\textit{Alteraciones pulmonares}} \\
+		AUC normal o anormal & \textbf{0,832} & 0,766 & 0,688 \\
+		AUC crepitantes & \textbf{0,800} & 0,716 & 0,695 \\
+		AUC sibilancias & \textbf{0,898} & 0,846 & 0,749 \\
+		Sensibilidad & 0,466 & 0,335 & 0,303 \\
+		Especificidad & 0,844 & 0,856 & 0,870 \\
+		Puntaje ICBHI & \textbf{0,655} & 0,595 & 0,579 \\
+		\addlinespace
+		\multicolumn{4}{l}{\textit{F1 por clase}} \\
+		Cardíaco normal & 0,953 & 0,944 & 0,945 \\
+		Soplo & 0,766 & 0,740 & 0,744 \\
+		Pulmonar normal & 0,852 & 0,833 & 0,830 \\
+		Crepitantes & 0,504 & 0,363 & 0,341 \\
+		Sibilancias & 0,436 & 0,391 & 0,377 \\
+		Crepitantes y sibilancias & 0,274 & 0,278 & 0,228 \\
+		Promedio de las seis clases & 0,541 & 0,507 & 0,495 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+La CNN6 obtuvo la mayor exactitud de seis clases, con una diferencia de 2,4 puntos porcentuales
+sobre la red propia (IC95: 1,4 a 3,4) y de 3,0 puntos sobre la configuración separada (IC95: 1,9
+a 4,1). Entre la red propia y la configuración separada, que utilizan la misma arquitectura base,
+la diferencia fue de 0,5 puntos y no resultó significativa. Es decir, con una red pequeña, integrar
+ambos dominios en un único modelo no mejoró ni empeoró el desempeño. La ventaja de la
+configuración integrada es que permitió aprovechar un único modelo preentrenado para los dos tipos
+de sonido.
+
+La mejora de la CNN6 se concentró en el dominio pulmonar. Su puntaje ICBHI superó en 0,060 al de
+la red propia (IC95: 0,041 a 0,079) y en 0,076 al de la configuración separada (IC95: 0,059 a
+0,095). La sensibilidad pulmonar pasó de 0,30 y 0,34 a 0,47, mientras que la especificidad bajó
+solo entre 1 y 3 puntos. Las AUC de crepitantes y de sibilancias también fueron significativamente
+mayores, con diferencias de entre 0,05 y 0,15. En la detección de soplo, en cambio, los tres
+sistemas obtuvieron un F2 similar, y las diferencias de la CNN6 con la red propia ($-0{,}008$) y
+con la configuración separada ($-0{,}010$) no fueron significativas. La CNN6 ordena mejor las
+grabaciones, con un AUC 0,02 y 0,04 mayor, y con los umbrales calibrados resulta más específica y
+algo menos sensible que las otras dos.
+
+La figura \ref{fig:confusion} muestra la matriz de confusión del sistema con la CNN6. Los errores
+quedan dentro de cada dominio. En el cardíaco, el 20\,\% de las grabaciones con soplo se clasificó
+como normal. En el pulmonar, el error más frecuente es clasificar como normal una grabación
+anormal, lo que ocurrió con el 38\,\% de las grabaciones con crepitantes y el 34\,\% de las que
+presentan sibilancias. La clase que reúne ambas alteraciones es la de menor desempeño, ya que en
+la mayoría de los casos se detecta solo una de las dos. Esto se refleja también en el F1 por clase,
+que va de 0,95 en los sonidos cardíacos normales a 0,27 en esa clase. Estos errores se analizan
+en la sección 4.3.
+% TODO: reemplazar "4.3" por \ref{sec:analisisErrores} cuando exista esa sección.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=0.85\textwidth]{./Figures/confusion_cnn6.pdf}
+	\caption[Matriz de confusión de la prueba interna]{Matriz de confusión del sistema con la
+		CNN6 en la prueba interna.}
+	\label{fig:confusion}
+\end{figure}
+
+\subsection{Tamaño del modelo}
+\label{subsec:tamanoModelo}
+
+La CNN6 tiene 4,57 millones de parámetros, unas 48 veces más que la red propia. Para analizar
+cuánto de su ventaja depende del tamaño, se compararon tres puntos. La red propia reducida a la
+mitad de sus filtros, con 24\,294 parámetros, obtuvo una exactitud de seis clases de 0,769. Con
+94\,662 parámetros, la red propia llegó a 0,776, y la CNN6, a 0,800. Por otro lado, en la
+validación de dos particiones, una versión de la red propia con el doble de filtros, de 373\,638
+parámetros, no mejoró la métrica de decisión de la ecuación \ref{eq:metricaDecision} (0,731
+contra 0,730). Esto indica que la ventaja de la CNN6 no se debe solo a su tamaño, sino
+principalmente a su preentrenamiento en AudioSet.
+
+Para intentar trasladar esa ventaja a una red pequeña se probó la destilación de conocimiento
+\citep{hinton2015distilling}, en la que una red pequeña, llamada alumno, aprende a imitar las
+probabilidades de salida de una red mayor, llamada maestro, además de las etiquetas. Se utilizó
+como maestro la CNN6 de cada partición y como alumno la red propia en tres tamaños. De ellos, solo
+el más pequeño mejoró la métrica de decisión en la validación. Con las cinco particiones, sin
+embargo, su exactitud de seis clases fue la misma que la de la red entrenada sin destilación
+(0,769 en ambos casos, con una diferencia de 0,04 puntos e IC95 de $-0{,}64$ a 0,78). El puntaje
+ICBHI del alumno quedó en 0,593, contra 0,655 del maestro, por lo que la mejora pulmonar de la CNN6
+no se transfirió.
+
+En consecuencia, reducir el modelo a una red de entre 24\,000 y 95\,000 parámetros tiene un costo
+de entre 2,4 y 3,1 puntos de exactitud, que la destilación no recupera.
